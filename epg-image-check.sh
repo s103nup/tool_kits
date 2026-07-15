@@ -33,4 +33,42 @@ fi
 start_time=$(TZ="Asia/Taipei" date -v0H -v0M -v0S +%s)
 end_time=$(TZ="Asia/Taipei" date -v+1d -v0H -v0M -v0S +%s)
 
-echo "DEBUG start_time=${start_time} end_time=${end_time}" # 暫時,Task 3 移除
+# --- 授權 token(從環境變數讀取)---
+if [[ -z "${OFIII_CDI_TOKEN:-}" ]]; then
+    echo "錯誤:環境變數 OFIII_CDI_TOKEN 未設定。請先執行:export OFIII_CDI_TOKEN=<你的 token>" >&2
+    exit 1
+fi
+
+# --- 呼叫 API ---
+url="${API_BASE}/${cdn_code}?start_time=${start_time}&end_time=${end_time}"
+
+if ! response=$(curl -fsS -H "Authorization: Bearer ${OFIII_CDI_TOKEN}" "$url" 2>/dev/null); then
+    echo "錯誤:API 請求失敗,請確認 cdn_code「${cdn_code}」、OFIII_CDI_TOKEN 是否有效與網路狀態。" >&2
+    echo "URL:${url}" >&2
+    exit 1
+fi
+
+# --- 驗證回應為合法 JSON ---
+if ! printf '%s' "$response" | jq empty >/dev/null 2>&1; then
+    echo "錯誤:API 回應不是合法的 JSON。" >&2
+    exit 1
+fi
+
+# --- 過濾並輸出(title 完全相等,全部列出不去重)---
+match_count=$(printf '%s' "$response" | jq -r --arg t "$program_name" \
+    '[.programs[]? | select(.title == $t)] | length')
+
+if [[ "$match_count" -eq 0 ]]; then
+    total=$(printf '%s' "$response" | jq -r '(.programs // []) | length')
+    echo "查無符合節目名稱「${program_name}」的節目(當日共 ${total} 個節目)。"
+    echo "當日所有節目 title:"
+    printf '%s' "$response" | jq -r '.programs[]?.title | "  - \(.)"'
+    exit 0
+fi
+
+echo "找到 ${match_count} 筆符合的節目:"
+echo
+printf '%s' "$response" | jq -r --arg t "$program_name" '
+    .programs[]? | select(.title == $t) |
+    "title:     \(.title)\nimage:     \(.image)\nimage1920: \(.image1920)\nimage768:  \(.image768)\n"
+'
