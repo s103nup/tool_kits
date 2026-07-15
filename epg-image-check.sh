@@ -29,4 +29,8 @@ if [[ -z "${program_name// /}" ]]; then
     exit 1
 fi
 
-echo "DEBUG cdn_code=${cdn_code} program_name=${program_name}" # 暫時,Task 3 移除
+# --- 時間戳計算(Asia/Taipei 今天 00:00 ~ 明天 00:00)---
+start_time=$(TZ="Asia/Taipei" date -v0H -v0M -v0S +%s)
+end_time=$(TZ="Asia/Taipei" date -v+1d -v0H -v0M -v0S +%s)
+
+echo "DEBUG start_time=${start_time} end_time=${end_time}" # 暫時,Task 3 移除
