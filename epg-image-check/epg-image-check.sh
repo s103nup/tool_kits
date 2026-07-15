@@ -8,6 +8,17 @@ set -euo pipefail
 
 readonly API_BASE="https://cdi.ofiii.com/ppn_cdi/v3/content/epg/new_id/schedule"
 
+# --- 載入同目錄的 .env(供本 script 獨立設定 token)---
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+readonly SCRIPT_DIR
+readonly ENV_FILE="${SCRIPT_DIR}/.env"
+if [[ -f "$ENV_FILE" ]]; then
+    set -a
+    # shellcheck disable=SC1090
+    source "$ENV_FILE"
+    set +a
+fi
+
 # --- 依賴檢查 ---
 for cmd in curl jq; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -33,9 +44,9 @@ fi
 start_time=$(TZ="Asia/Taipei" date -v0H -v0M -v0S +%s)
 end_time=$(TZ="Asia/Taipei" date -v+1d -v0H -v0M -v0S +%s)
 
-# --- 授權 token(從環境變數讀取)---
+# --- 授權 token(從 .env 讀取)---
 if [[ -z "${OFIII_CDI_TOKEN:-}" ]]; then
-    echo "錯誤:環境變數 OFIII_CDI_TOKEN 未設定。請先執行:export OFIII_CDI_TOKEN=<你的 token>" >&2
+    echo "錯誤:未取得 OFIII_CDI_TOKEN。請在 ${ENV_FILE} 設定 OFIII_CDI_TOKEN=<你的 token>(可複製同目錄 .env.example)。" >&2
     exit 1
 fi
 
