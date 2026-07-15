@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # epg-image-check.sh
-# 輸入 cdn_code 與節目名稱,查詢 NewID 已發布 EPG,列出符合節目的圖片連結。
+# 由 .env 設定 cdn_code 與 token,互動輸入節目名稱,查詢 NewID 已發布 EPG,
+# 列出符合節目的圖片連結。
 # 用途:人工稽核 NewID 發布結果的圖片是否正確。
 
 set -euo pipefail
@@ -27,13 +28,19 @@ for cmd in curl jq; do
     fi
 done
 
-# --- 互動輸入 ---
-read -rp "請輸入 cdn_code:" cdn_code
+# --- 讀取設定(cdn_code 與 token 來自 .env)---
+cdn_code="${CDN_CODE:-}"
 if [[ -z "${cdn_code// /}" ]]; then
-    echo "錯誤:cdn_code 不可為空。" >&2
+    echo "錯誤:未取得 CDN_CODE。請在 ${ENV_FILE} 設定 CDN_CODE=<頻道 cdn_code>(可複製同目錄 .env.example)。" >&2
     exit 1
 fi
 
+if [[ -z "${OFIII_CDI_TOKEN:-}" ]]; then
+    echo "錯誤:未取得 OFIII_CDI_TOKEN。請在 ${ENV_FILE} 設定 OFIII_CDI_TOKEN=<你的 token>(可複製同目錄 .env.example)。" >&2
+    exit 1
+fi
+
+# --- 互動輸入節目名稱 ---
 read -rp "請輸入節目名稱:" program_name
 if [[ -z "${program_name// /}" ]]; then
     echo "錯誤:節目名稱不可為空。" >&2
@@ -43,12 +50,6 @@ fi
 # --- 時間戳計算(Asia/Taipei 今天 00:00 ~ 明天 00:00)---
 start_time=$(TZ="Asia/Taipei" date -v0H -v0M -v0S +%s)
 end_time=$(TZ="Asia/Taipei" date -v+1d -v0H -v0M -v0S +%s)
-
-# --- 授權 token(從 .env 讀取)---
-if [[ -z "${OFIII_CDI_TOKEN:-}" ]]; then
-    echo "錯誤:未取得 OFIII_CDI_TOKEN。請在 ${ENV_FILE} 設定 OFIII_CDI_TOKEN=<你的 token>(可複製同目錄 .env.example)。" >&2
-    exit 1
-fi
 
 # --- 呼叫 API ---
 url="${API_BASE}/${cdn_code}?start_time=${start_time}&end_time=${end_time}"
