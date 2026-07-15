@@ -65,9 +65,11 @@ if ! printf '%s' "$response" | jq empty >/dev/null 2>&1; then
     exit 1
 fi
 
-# --- 過濾並輸出(title 完全相等,全部列出不去重)---
-match_count=$(printf '%s' "$response" | jq -r --arg t "$program_name" \
-    '[.programs[]? | select(.title == $t)] | length')
+# --- 過濾並輸出(title 空白正規化後比對,全部列出不去重)---
+# norm:去頭尾空白、將連續空白(含全形空格　)壓成單一半形空格
+match_count=$(printf '%s' "$response" | jq -r --arg t "$program_name" '
+    def norm: gsub("^[\\s　]+";"") | gsub("[\\s　]+$";"") | gsub("[\\s　]+";" ");
+    [.programs[]? | select((.title | norm) == ($t | norm))] | length')
 
 if [[ "$match_count" -eq 0 ]]; then
     total=$(printf '%s' "$response" | jq -r '(.programs // []) | length')
@@ -80,6 +82,7 @@ fi
 echo "找到 ${match_count} 筆符合的節目:"
 echo
 printf '%s' "$response" | jq -r --arg t "$program_name" '
-    .programs[]? | select(.title == $t) |
+    def norm: gsub("^[\\s　]+";"") | gsub("[\\s　]+$";"") | gsub("[\\s　]+";" ");
+    .programs[]? | select((.title | norm) == ($t | norm)) |
     "title:     \(.title)\nimage:     \(.image)\nimage1920: \(.image1920)\nimage768:  \(.image768)\n"
 '
